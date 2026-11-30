@@ -9,48 +9,13 @@
     "start": "electron .",
     "smoke": "electron . --smoke",
     "verify": "node scripts/verify.js",
-    "icon": "python scripts/gen_icon.py",
-    "dist": "electron-builder --win --x64",
-    "dist:dir": "electron-builder --win --x64 --dir"
+    "icon": "python scripts/gen_icon.py"
   },
   "dependencies": {
     "iconv-lite": "^0.6.3",
     "jszip": "^3.10.1"
   },
   "devDependencies": {
-    "electron": "^45.5.0",
-    "electron-builder": "^26.18.0"
-  },
-  "build": {
-    "appId": "com.xievote.jingdu.reader",
-    "productName": "静读",
-    "copyright": "Copyright © 2026 Xievote",
-    "icon": "assets/icon.png",
-    "asar": true,
-    "electronDist": "node_modules/electron/dist",
-    "files": [
-      "src/**/*",
-      "assets/**/*",
-      "package.json",
-      "!scripts/**",
-      "!**/*.map"
-    ],
-    "win": {
-      "target": [
-        { "target": "portable", "arch": ["x64"] },
-        { "target": "nsis", "arch": ["x64"] }
-      ]
-    },
-    "portable": {
-      "artifactName": "JingDu-${version}-Portable.${ext}"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "静读",
-      "artifactName": "JingDu-${version}-Setup.${ext}"
-    }
+    "electron": "^45.5.0"
   }
 }
