@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>静读 · Novel Reader</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 自定义无边框标题栏 -->
+  <header id="titlebar">
+    <div class="tb-left">
+      <span class="logo">◈</span>
+      <span class="app-name">静读</span>
+      <span class="app-sub">Novel Reader</span>
+    </div>
+    <div class="tb-center" id="tbTitle">本地小说阅读器</div>
+    <div class="tb-right">
+      <button data-win="minimize" title="最小化">−</button>
+      <button data-win="maximize" title="最大化 / 还原">▢</button>
+      <button data-win="close" class="close" title="关闭">×</button>
+    </div>
+  </header>
+
+  <!-- ============ 书架 ============ -->
+  <section id="shelfView" class="view active">
+    <div class="shelf-head">
+      <div>
+        <h1>我的书架</h1>
+        <p id="shelfSub">所有书籍都保存在本机，不上传、不联网</p>
+      </div>
+      <div class="shelf-actions">
+        <button id="btnImport" class="btn primary">＋ 导入书籍</button>
+        <button id="btnPaste" class="btn">粘贴文本</button>
+        <button id="btnSample" class="btn ghost">载入示例</button>
+        <button id="btnSettings" class="btn icon" title="设置与快捷键">⚙</button>
+      </div>
+    </div>
+
+    <div id="resumeBanner" class="resume-banner" hidden></div>
+    <div id="bookGrid" class="book-grid"></div>
+    <div id="emptyShelf" class="empty-state">
+      <div class="empty-icon">📚</div>
+      <h2>书架空空如也</h2>
+      <p>点击「导入书籍」选择 TXT / EPUB / MD 文件，或直接把文件拖进窗口。</p>
+      <p class="dim">也可以先「载入示例」体验全部功能。</p>
+    </div>
+    <div class="shelf-foot">
+      <span>支持 TXT · EPUB · MD · HTML，自动识别章节与编码</span>
+      <span id="envHint"></span>
+    </div>
+  </section>
+
+  <!-- ============ 阅读器 ============ -->
+  <section id="readerView" class="view">
+    <div class="reader-topbar">
+      <button id="btnBack" class="btn ghost">← 书架</button>
+      <div class="reader-book-title" id="readerTitle"></div>
+      <div class="top-actions">
+        <button id="btnToc" title="章节目录 (☰)">☰</button>
+        <button id="btnSearch" title="全文搜索 (Ctrl+F)">🔍</button>
+        <button id="btnBookmark" title="添加书签 (Ctrl+B)">🔖</button>
+        <button id="btnBmList" title="书签列表">📑</button>
+        <button id="btnReadSettings" class="aa" title="排版设置">Aa</button>
+        <button id="btnTheme" title="切换主题">◐</button>
+        <button id="btnMoyu" class="moyu-btn" title="摸鱼模式 (Ctrl+Alt+Q)">🐟 摸鱼</button>
+      </div>
+    </div>
+
+    <div class="reader-body">
+      <aside id="tocPanel" class="side-panel left open">
+        <div class="panel-head">
+          <strong>章节目录</strong>
+          <button class="panel-close" data-close="left">×</button>
+        </div>
+        <div class="panel-tools">
+          <input id="tocFilter" type="text" placeholder="筛选章节…" autocomplete="off">
+        </div>
+        <div id="tocList" class="toc-list"></div>
+        <div id="tocSource" class="panel-note"></div>
+      </aside>
+
+      <main id="readingScroll" class="reading-scroll">
+        <article id="chapterContent" class="chapter-content"></article>
+        <div class="chapter-nav">
+          <button id="btnPrevChapter2" class="btn ghost">← 上一章</button>
+          <span id="chapterLabel"></span>
+          <button id="btnNextChapter2" class="btn ghost">下一章 →</button>
+        </div>
+      </main>
+
+      <aside id="rightPanel" class="side-panel right">
+        <div class="panel-head">
+          <div class="tab-row" id="rightHead"></div>
+          <button class="panel-close" data-close="right">×</button>
+        </div>
+        <div id="rightBody" class="panel-body"></div>
+      </aside>
+    </div>
+
+    <footer id="readerFooter" class="reader-footer">
+      <button id="btnPrevChapter" class="foot-btn">← 上一章</button>
+      <div class="progress-wrap"><div id="progressBar"></div></div>
+      <span id="progressText">—</span>
+      <button id="btnNextChapter" class="foot-btn">下一章 →</button>
+    </footer>
+  </section>
+
+  <!-- ============ 摸鱼浮动工具条 ============ -->
+  <div id="moyuBar" class="moyu-bar">
+    <button id="moyuPrev" title="上一章">‹</button>
+    <button id="moyuToc" title="目录">目录</button>
+    <button id="moyuNext" title="下一章">›</button>
+    <span class="sep"></span>
+    <span class="op-label">透明</span>
+    <input id="moyuOpacity" type="range" min="15" max="100" step="1" value="88">
+    <span id="moyuOpacityVal" class="op-val">88%</span>
+    <button id="moyuThrough" title="鼠标穿透（开启后需用 Ctrl+Alt+C 关闭）">🖱</button>
+    <button id="moyuExit" class="exit" title="Esc 也可退出">退出</button>
+  </div>
+
+  <div id="toastHost" class="toast-host"></div>
+  <div id="modalHost"></div>
+  <div id="dropOverlay" class="drop-overlay"><div>松开以导入书籍<small>支持 TXT / EPUB / MD</small></div></div>
+  <input type="file" id="fileInput" multiple hidden accept=".txt,.text,.md,.markdown,.epub,.gbk,.log,.htm,.html">
+</div>
+
+<!-- 共享解析内核（主进程与渲染进程复用同一份代码） -->
+<script src="../../node_modules/jszip/dist/jszip.min.js"></script>
+<script src="../shared/parser.js"></script>
+<script src="js/db.js"></script>
+<script src="js/sample.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

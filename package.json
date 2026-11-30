@@ -1,0 +1,19 @@
+{
+  "name": "jingdu-novel-reader",
+  "version": "1.0.0",
+  "private": true,
+  "description": "静读 - 本地小说阅读器 (TXT/EPUB/MD, 章节识别, 进度恢复, 摸鱼模式)",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --smoke",
+    "verify": "node scripts/verify.js"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "iconv-lite": "^0.6.3"
+  },
+  "dependencies": {
+    "jszip": "^3.10.1"
+  }
+}

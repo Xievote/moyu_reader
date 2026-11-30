@@ -1,0 +1,10 @@
+node_modules/
+dist/
+out/
+build/
+.electron-tmp/
+.env
+*.log
+.DS_Store
+Thumbs.db
+.workbuddy/
