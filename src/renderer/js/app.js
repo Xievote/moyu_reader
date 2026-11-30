@@ -729,6 +729,8 @@
     API.on('shortcut:clickthrough-toggle', function () { if (!S.moyu) enterMoyu(); toggleThrough(); });
     API.on('shortcut:opacity-delta', function (d) { if (!S.moyu) enterMoyu(); adjustOpacity(d); });
     API.on('window:maximized-changed', function (m) { document.body.classList.toggle('maximized', !!m); });
+    // 最小化到托盘 / 退出前，主进程会通知这里把阅读进度落盘
+    API.on('app:before-hide', function () { if (S.view === 'reader') saveProgress(); });
   }
 
   function bind() {

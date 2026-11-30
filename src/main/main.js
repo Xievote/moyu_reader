@@ -1,5 +1,8 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, globalShortcut, screen } = require('electron');
+const {
+  app, BrowserWindow, ipcMain, dialog, globalShortcut, screen,
+  Tray, Menu, nativeImage
+} = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -12,9 +15,12 @@ if (IS_SMOKE) {
 }
 
 let win = null;
+let tray = null;
 let bossHidden = false;
 let clickThrough = false;
 let currentOpacity = 1;
+let isQuitting = false;      // true = 真正退出，允许窗口关闭
+let trayTipShown = false;
 const BOUNDS_FILE = path.join(app.getPath('userData'), 'window-bounds.json');
 
 function readBounds() {
@@ -47,6 +53,7 @@ function createWindow() {
     resizable: true,
     show: false,
     title: '静读 · Novel Reader',
+    icon: path.join(__dirname, '../../assets/icon.png'),
     webPreferences: {
       preload: path.join(__dirname, '../preload/preload.js'),
       contextIsolation: true,
@@ -68,12 +75,109 @@ function createWindow() {
   win.once('ready-to-show', () => { if (win) { win.show(); win.focus(); } });
   if (IS_SMOKE) runSmoke(win);
   win.on('resize', () => { if (win) win.webContents.send('window:maximized-changed', win.isMaximized()); });
-  win.on('close', writeBounds);
+  // 点标题栏 × → 最小化到托盘；只有托盘菜单「退出」或系统关机才真正关闭
+  win.on('close', (e) => {
+    writeBounds();
+    if (isQuitting) return;
+    e.preventDefault();
+    hideToTray();
+  });
   win.on('closed', () => { win = null; });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e, url) => {
     if (!String(url).startsWith('file://')) e.preventDefault(); // 禁止跳转到外部页面
   });
+}
+
+/* ---------- 系统托盘：关闭窗口不退出程序 ---------- */
+
+function notifySave() {
+  // 隐藏 / 退出前通知渲染层把阅读进度写入 IndexedDB
+  if (win && !win.isDestroyed()) {
+    try { win.webContents.send('app:before-hide'); } catch (e) { /* noop */ }
+  }
+}
+
+function showWindow() {
+  if (!win || win.isDestroyed()) createWindow();
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  try { win.setSkipTaskbar(false); } catch (e) { /* 仅部分平台支持 */ }
+  bossHidden = false;
+  refreshTrayMenu();
+}
+
+function hideToTray(showTip) {
+  if (!win || win.isDestroyed()) return;
+  notifySave();
+  win.hide();
+  try { win.setSkipTaskbar(true); } catch (e) { /* 仅部分平台支持 */ }
+  bossHidden = true;
+  refreshTrayMenu();
+  if (showTip !== false && !trayTipShown && tray && !tray.isDestroyed()) {
+    trayTipShown = true;
+    try {
+      tray.displayBalloon({
+        iconType: 'info',
+        title: '静读仍在后台运行',
+        content: '已最小化到系统托盘。双击托盘图标恢复，右键菜单可彻底退出。'
+      });
+    } catch (e) { /* 部分系统不支持气泡提示 */ }
+  }
+}
+
+function refreshTrayMenu() {
+  if (!tray || tray.isDestroyed()) return;
+  const hidden = !win || win.isDestroyed() || !win.isVisible();
+  tray.setContextMenu(Menu.buildFromTemplate([
+    {
+      label: hidden ? '显示静读' : '隐藏到托盘',
+      click: () => (hidden ? showWindow() : hideToTray())
+    },
+    {
+      label: '切换摸鱼模式',
+      click: () => {
+        if (!win || win.isDestroyed()) return;
+        if (!win.isVisible()) showWindow();
+        win.webContents.send('shortcut:moyu-toggle');
+      }
+    },
+    { type: 'separator' },
+    { label: '老板键（立即隐藏）', click: () => hideToTray(false) },
+    { type: 'separator' },
+    {
+      label: '退出静读',
+      click: () => {
+        isQuitting = true;
+        notifySave();
+        // 留出 IndexedDB 写盘时间后再真正退出
+        setTimeout(() => app.quit(), 350);
+      }
+    }
+  ]));
+}
+
+function createTray() {
+  try {
+    let img = nativeImage.createFromPath(path.join(__dirname, '../../assets/icon.png'));
+    if (img.isEmpty()) {
+      // 兜底：图标缺失时生成一个 16x16 纯色方块，保证托盘始终可用
+      const buf = Buffer.alloc(16 * 16 * 4);
+      for (let i = 0; i < 16 * 16; i++) {
+        buf[i * 4] = 49; buf[i * 4 + 1] = 54;
+        buf[i * 4 + 2] = 91; buf[i * 4 + 3] = 255;
+      }
+      img = nativeImage.createFromBuffer(buf, { width: 16, height: 16 });
+    }
+    tray = new Tray(img.resize({ width: 20, height: 20 }));
+    tray.setToolTip('静读 · 小说阅读器（关闭窗口不会退出）');
+    refreshTrayMenu();
+    tray.on('double-click', () => showWindow());
+  } catch (e) {
+    console.error('[tray] create failed: ' + e.message);
+  }
 }
 
 /* ---------- 窗口能力 ---------- */
@@ -98,8 +202,8 @@ function applyClickThrough(on) {
 
 function toggleBoss() {
   if (!win || win.isDestroyed()) return;
-  if (bossHidden) { win.show(); win.focus(); bossHidden = false; }
-  else { win.hide(); bossHidden = true; }
+  if (bossHidden || !win.isVisible()) showWindow();
+  else hideToTray(false);
 }
 
 /* ---------- IPC ---------- */
@@ -123,11 +227,12 @@ ipcMain.handle('window:maximize', () => {
   return win.isMaximized();
 });
 ipcMain.on('window:minimize', () => { if (win && !win.isDestroyed()) win.minimize(); });
-ipcMain.on('window:close', () => { writeBounds(); if (win && !win.isDestroyed()) win.close(); });
+// 标题栏 × 走这里：close 事件会拦截为「隐藏到托盘」
+ipcMain.on('window:close', () => { if (win && !win.isDestroyed()) win.close(); });
 
 ipcMain.on('moyu:enter', (_e, opacity) => {
   if (!win || win.isDestroyed()) return;
-  if (!win.isVisible()) { win.show(); bossHidden = false; }
+  if (!win.isVisible()) showWindow();
   win.focus();
   setAlwaysOnTop(true);
   applyOpacity(opacity != null ? opacity : (currentOpacity === 1 ? 0.88 : currentOpacity));
@@ -147,7 +252,7 @@ function registerShortcuts() {
   const reg = (accel, fn) => { try { return globalShortcut.register(accel, fn); } catch (e) { return false; } };
   reg('CommandOrControl+Alt+Q', () => {
     if (!win || win.isDestroyed()) return;
-    if (!win.isVisible()) { win.show(); win.focus(); bossHidden = false; }
+    if (!win.isVisible()) showWindow();
     win.webContents.send('shortcut:moyu-toggle');
   });
   reg('CommandOrControl+Alt+H', () => {
@@ -235,11 +340,12 @@ function runSmoke(target) {
       })()`);
       console.log('[smoke] moyu ' + JSON.stringify(moyu));
       console.log('[smoke] window opacity=' + target.getOpacity() + ' alwaysOnTop=' + target.isAlwaysOnTop());
+      console.log('[smoke] tray ' + JSON.stringify({ created: !!(tray && !tray.isDestroyed()), quitting: isQuitting }));
 
       const good = boot.parser === 'object' && boot.db === 'object' && boot.api === 'object' &&
         read.readerActive && read.chapters >= 6 && read.contentLen > 200 &&
         restore.ratio > 0.4 && search.hits > 0 && moyu.active && moyu.bar === 'flex' &&
-        target.isAlwaysOnTop();
+        target.isAlwaysOnTop() && !!(tray && !tray.isDestroyed());
       console.log('[smoke] RESULT ' + (good ? 'OK' : 'FAILED'));
       if (!good) console.log('[smoke] detail ' + JSON.stringify({ boot: boot, read: read, restore: restore, search: search, moyu: moyu }));
     } catch (e) {
@@ -255,11 +361,14 @@ function runSmoke(target) {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
-  });
-  app.whenReady().then(() => { createWindow(); registerShortcuts(); });
+  app.on('second-instance', () => showWindow()); // 重复双击 exe 只恢复已有窗口
+  app.whenReady().then(() => { createWindow(); registerShortcuts(); createTray(); });
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
-  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-  app.on('will-quit', () => globalShortcut.unregisterAll());
+  // 系统关机 / 托盘退出时允许窗口真正关闭，不被 close 拦截
+  app.on('before-quit', () => { isQuitting = true; });
+  app.on('window-all-closed', () => { if (isQuitting) app.quit(); });
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    if (tray && !tray.isDestroyed()) tray.destroy();
+  });
 }

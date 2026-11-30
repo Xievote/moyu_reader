@@ -7,7 +7,8 @@ const ALLOWED_CHANNELS = [
   'shortcut:boss-toggle',
   'shortcut:clickthrough-toggle',
   'shortcut:opacity-delta',
-  'window:maximized-changed'
+  'window:maximized-changed',
+  'app:before-hide'
 ];
 
 contextBridge.exposeInMainWorld('electronAPI', {

@@ -1,10 +1,15 @@
+# 依赖与构建产物（不提交，clone 后执行 npm install / npm run dist 生成）
 node_modules/
 dist/
 out/
 build/
 .electron-tmp/
+
+# 本地配置与缓存
 .env
 *.log
 .DS_Store
 Thumbs.db
+__pycache__/
+*.pyc
 .workbuddy/
