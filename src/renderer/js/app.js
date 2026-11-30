@@ -89,7 +89,10 @@
       '<div class="modal-foot"></div></div></div>';
     var root = host.firstElementChild;
     function close() { host.innerHTML = ''; }
-    root.querySelector('.modal-mask').addEventListener('click', function (e) { if (e.target === this) close(); });
+    // root 本身就是 .modal-mask；querySelector 只查后代、找不到自身，
+    // 之前写成 root.querySelector('.modal-mask') 会返回 null 并抛异常，
+    // 导致下面的 × 关闭按钮与底部按钮全部没绑定上（设置弹窗关不掉）。
+    root.addEventListener('click', function (e) { if (e.target === root) close(); });
     root.querySelector('.modal-x').onclick = close;
     var foot = root.querySelector('.modal-foot');
     (opts.buttons || [{ label: '关闭' }]).forEach(function (b) {

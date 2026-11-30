@@ -302,6 +302,23 @@ function runSmoke(target) {
       })()`);
       console.log('[smoke] read ' + JSON.stringify(read));
 
+      // 设置弹窗：打开后点右上角 × 必须能关闭（回归断言）
+      // 修复前 showModal 里 root.querySelector('.modal-mask') 返回 null 抛异常，
+      // 导致 × 与底部按钮都没绑定，弹窗关不掉。
+      await target.webContents.executeJavaScript(`document.getElementById('btnSettings').click()`);
+      await sleep(250);
+      const modalOpen = await target.webContents.executeJavaScript(`(function () {
+        return {
+          x: document.querySelectorAll('#modalHost .modal-x').length,
+          footBtns: document.querySelectorAll('#modalHost .modal-foot button').length,
+          themeBtns: document.querySelectorAll('#modalHost [data-theme]').length
+        };
+      })()`);
+      await target.webContents.executeJavaScript(`document.querySelector('#modalHost .modal-x').click()`);
+      await sleep(250);
+      const modalClosed = await target.webContents.executeJavaScript(`document.getElementById('modalHost').children.length === 0`);
+      console.log('[smoke] settings-modal ' + JSON.stringify({ open: modalOpen, closed: modalClosed }));
+
       // 进度保存 → 返回书架 → 重新打开 → 自动恢复章内位置
       await target.webContents.executeJavaScript(`(function () {
         var el = document.getElementById('readingScroll');
@@ -354,7 +371,8 @@ function runSmoke(target) {
         read.readerActive && read.chapters >= 6 && read.contentLen > 200 &&
         restore.ratio > 0.4 && search.hits > 0 && moyu.active && moyu.bar === 'flex' &&
         target.isAlwaysOnTop() && !!(tray && !tray.isDestroyed()) &&
-        !trayClose.visible && !trayClose.destroyed && !trayClose.quitting;
+        !trayClose.visible && !trayClose.destroyed && !trayClose.quitting &&
+        modalOpen.x === 1 && modalOpen.footBtns === 1 && modalClosed;
       console.log('[smoke] RESULT ' + (good ? 'OK' : 'FAILED'));
       if (!good) console.log('[smoke] detail ' + JSON.stringify({ boot: boot, read: read, restore: restore, search: search, moyu: moyu }));
     } catch (e) {
