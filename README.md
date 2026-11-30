@@ -187,6 +187,16 @@ npm run dist
 ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ npm run dist
 ```
 
+### 一键发布到 GitHub Releases
+
+打包后把 exe 发到 Release，别人就能直接下载（仓库地址从 `git remote` 自动解析，版本号读 `package.json`）：
+
+```bash
+python scripts/upload_release.py dist/JingDu-1.0.0-Portable.exe dist/JingDu-1.0.0-Setup.exe
+```
+
+脚本是幂等的：同名附件已存在会跳过，可重复运行。它需要 Python 3、GitHub 令牌已保存在 Git 凭据管理器中（先成功 `git push` 一次即可），令牌只在内存中读取、不写入文件也不打印。
+
 ---
 
 ## 七、从源码运行（开发者）

@@ -342,10 +342,19 @@ function runSmoke(target) {
       console.log('[smoke] window opacity=' + target.getOpacity() + ' alwaysOnTop=' + target.isAlwaysOnTop());
       console.log('[smoke] tray ' + JSON.stringify({ created: !!(tray && !tray.isDestroyed()), quitting: isQuitting }));
 
+      // 关闭窗口 → 最小化到托盘：窗口应隐藏但对象不被销毁，程序不退出
+      await target.webContents.executeJavaScript(`window.electronAPI.winClose()`);
+      await sleep(400);
+      const trayClose = {
+        visible: target.isVisible(), destroyed: target.isDestroyed(), quitting: isQuitting
+      };
+      console.log('[smoke] close-to-tray ' + JSON.stringify(trayClose));
+
       const good = boot.parser === 'object' && boot.db === 'object' && boot.api === 'object' &&
         read.readerActive && read.chapters >= 6 && read.contentLen > 200 &&
         restore.ratio > 0.4 && search.hits > 0 && moyu.active && moyu.bar === 'flex' &&
-        target.isAlwaysOnTop() && !!(tray && !tray.isDestroyed());
+        target.isAlwaysOnTop() && !!(tray && !tray.isDestroyed()) &&
+        !trayClose.visible && !trayClose.destroyed && !trayClose.quitting;
       console.log('[smoke] RESULT ' + (good ? 'OK' : 'FAILED'));
       if (!good) console.log('[smoke] detail ' + JSON.stringify({ boot: boot, read: read, restore: restore, search: search, moyu: moyu }));
     } catch (e) {
