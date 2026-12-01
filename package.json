@@ -6,7 +6,8 @@
   "author": "Xievote",
   "main": "src/main/main.js",
   "scripts": {
-    "start": "electron .",
+    "start": "node scripts/launch.js",
+    "dev": "electron .",
     "smoke": "electron . --smoke",
     "verify": "node scripts/verify.js",
     "icon": "python scripts/gen_icon.py"

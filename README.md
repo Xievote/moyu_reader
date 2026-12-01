@@ -36,6 +36,18 @@ npm start
 - 不需要安装或启动任何后端服务、数据库、Python 环境，也不需要账号、API Key 或登录。
 - 启动后点「载入示例」即可体验章节目录、进度恢复、搜索、书签和摸鱼模式，无需先导入文件。
 
+### 三种启动方式
+
+| 方式 | 命令 / 操作 | 适用场景 |
+|---|---|---|
+| **后台独立启动**（推荐） | `npm start` | 命令立即返回，静读完全脱离终端；**关闭 PowerShell / 终端窗口后主窗口与托盘照常运行** |
+| **双击启动** | 双击项目根目录的 `start-hidden.vbs` | 连终端都不用开，无控制台黑框，直接进桌面 |
+| **前台调试** | `npm run dev` | 终端保持占用并能看到日志；此模式下关闭终端会一并结束程序 |
+
+> `npm start` 走的是 `scripts/launch.js`：以 `detached + stdio:'ignore'` 启动 Electron（Windows 上等价于 `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP`，子进程不继承父控制台），启动器随即退出、npm 立即结束。因此关闭控制台时广播的 `CTRL_CLOSE_EVENT` 不会波及静读。详见 [第九节](#九常见问题)。
+>
+> 需要排查启动问题时可打开日志：`JINGDU_LOG=1 npm start`（PowerShell：`$env:JINGDU_LOG="1"; npm start`），输出写到 `logs/electron.log`。
+
 ---
 
 ## 二、功能一览
@@ -139,7 +151,8 @@ npm config set registry https://registry.npmmirror.com
 
 | 命令 | 作用 |
 |---|---|
-| `npm start` | 启动阅读器 |
+| `npm start` | 后台独立启动阅读器（立即返回，可安全关闭终端） |
+| `npm run dev` | 前台启动，保留日志用于调试（关闭终端会结束程序） |
 | `npm run verify` | 解析内核自检（编码 / 分章 / EPUB / 文件服务，40 项） |
 | `npm run smoke` | Electron 端到端自检（目录 / 进度恢复 / 搜索 / 设置弹窗 / 摸鱼 / 托盘） |
 | `npm run icon` | 重新生成 `assets/icon.png`（零依赖，纯 Python 手写 PNG） |
@@ -160,9 +173,11 @@ npm config set registry https://registry.npmmirror.com
 my_reader/
 ├── package.json              # 依赖与 npm 脚本
 ├── README.md
+├── start-hidden.vbs          # 双击后台启动（无控制台窗口）
 ├── assets/
 │   └── icon.png              # 应用 / 托盘图标
 ├── scripts/
+│   ├── launch.js             # 独立启动器：detached 启动 Electron 后立即退出
 │   ├── gen_icon.py           # 零依赖图标生成器
 │   └── verify.js             # 解析内核自检
 ├── src/
@@ -208,17 +223,21 @@ npm run smoke     # RESULT OK：6 章目录、进度恢复 ratio=0.6、搜索命
 **Q：点了 × 程序怎么还在？**
 这是设计：关闭 = 最小化到托盘。右键托盘 → 「退出静读」才是真正退出。
 
+**Q：关掉 PowerShell 后静读会跟着退出吗？**
+用 `npm start` 时**不会**。启动器已把 Electron 与终端控制台解耦，命令返回后即可安全关闭窗口，主窗口、系统托盘和阅读进度都不受影响。
+只有 `npm run dev`（前台调试）例外：它刻意保留控制台关联以便看日志，关闭终端会结束程序。
+原理：Windows 关闭控制台窗口时会向所有附着进程广播 `CTRL_CLOSE_EVENT`；`detached` 启动的进程不继承父控制台，收不到这个事件。
+
 **Q：托盘图标找不到？**
 可能被 Windows 收进任务栏的「^ 显示隐藏的图标」里，拖出来即可；也可按 `Ctrl+Alt+H` 恢复窗口。
 
-**Q：在某些集成终端里 `npm start` 报 `app is undefined`？**
-环境里注入了 `ELECTRON_RUN_AS_NODE=1`，会让 Electron 退化成 Node。去掉即可：
+**Q：在某些集成终端里启动报 `app is undefined` / 一闪而过？**
+环境里注入了 `ELECTRON_RUN_AS_NODE=1`，会让 Electron 退化成纯 Node。`npm start` 与 `start-hidden.vbs` 已在启动前自动清除该变量，普通终端和这类环境都能直接用。
+只有走 `npm run dev` 前台调试时才需要手动处理：
 
 ```bash
-env -u ELECTRON_RUN_AS_NODE npm start     # Git Bash
+env -u ELECTRON_RUN_AS_NODE npm run dev     # Git Bash
 ```
-
-普通 Windows 终端 / PowerShell 没有这个变量，直接 `npm start` 就行。
 
 **Q：为什么不用网页做？**
 「窗口背景完全透明并透到桌面 / 其他软件」只有原生无边框透明窗口能做到，网页里的 CSS 透明最多透到浏览器白底。
